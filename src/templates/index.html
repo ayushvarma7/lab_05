@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Toxicity Moderation API</title>
+<style>
+  :root { --bg:#10141c; --card:#192030; --line:#2b3550; --text:#e8edf7; --muted:#8f9bb5; --ok:#5fd0a0; --bad:#ef6b73; --accent:#6aa7ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); padding:24px 16px; font-family:-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:1.6rem; } .sub { color:var(--muted); margin:0 0 20px; font-size:.92rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  textarea { width:100%; min-height:90px; background:#0c1018; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px; font:inherit; resize:vertical; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center; }
+  .chip { background:transparent; border:1px solid var(--line); color:var(--muted); border-radius:999px; padding:5px 12px; font-size:.8rem; cursor:pointer; }
+  .go { margin-left:auto; background:var(--accent); color:#06101f; border:0; border-radius:10px; padding:10px 22px; font-weight:700; cursor:pointer; }
+  #result { display:none; } .verdict { font-size:1.4rem; font-weight:700; margin:0 0 10px; }
+  .meter { height:14px; background:#0c1018; border-radius:8px; } .fill { height:100%; border-radius:8px; width:0; }
+  .meta { color:var(--muted); font-size:.82rem; margin-top:10px; }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; } th,td { text-align:right; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th:first-child,td:first-child { text-align:left; } th { color:var(--muted); font-weight:500; } tr.live td { color:var(--ok); font-weight:600; }
+  h2 { font-size:1rem; margin:0 0 12px; color:var(--muted); font-weight:600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Toxicity Moderation API</h1>
+  <p class="sub">Pretrained RoBERTa toxicity model, exported to ONNX and served with ONNX Runtime (<b>{{ variant }}</b>) from a small Docker image.</p>
+  <div class="card">
+    <textarea id="text" placeholder="Type a comment to moderate…"></textarea>
+    <div class="row">
+      <button class="chip" data-t="Thanks for sharing this, it was really helpful.">friendly</button>
+      <button class="chip" data-t="I disagree with your argument, but I appreciate the discussion.">disagreement</button>
+      <button class="chip" data-t="You are a complete idiot and nobody wants you here.">insult</button>
+      <button class="go" id="go">Moderate</button>
+    </div>
+  </div>
+  <div class="card" id="result"><p class="verdict" id="verdict"></p><div class="meter"><div class="fill" id="fill"></div></div><p class="meta" id="meta"></p></div>
+  <div class="card"><h2>Model variants (measured during the Docker build)</h2><div id="bench">loading…</div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+document.querySelectorAll('.chip').forEach(b => b.onclick = () => { $('text').value = b.dataset.t; });
+$('go').onclick = async () => {
+  const text = $('text').value.trim(); if (!text) return;
+  const r = await fetch('/predict', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text})});
+  const d = await r.json(); $('result').style.display = 'block';
+  if (!r.ok) { $('verdict').textContent = 'Error'; $('meta').textContent = d.error; return; }
+  $('verdict').textContent = d.flagged ? 'Flagged as toxic' : 'Looks fine';
+  $('verdict').style.color = d.flagged ? 'var(--bad)' : 'var(--ok)';
+  $('fill').style.width = (d.toxicity*100)+'%'; $('fill').style.background = d.flagged ? 'var(--bad)' : 'var(--ok)';
+  $('meta').textContent = `toxicity score ${(d.toxicity*100).toFixed(1)}%  ·  ${d.latency_ms} ms`;
+};
+// Deep link for demos: /#try=some%20text fills the box and submits it
+if (location.hash.startsWith('#try=')) { $('text').value = decodeURIComponent(location.hash.slice(5)); $('go').click(); }
+fetch('/model/info').then(r => r.json()).then(i => {
+  const live = i.serving === 'int8' ? 'ONNX INT8' : 'ONNX fp32';
+  $('bench').innerHTML = '<table><tr><th>variant</th><th>size</th><th>latency p50</th><th>same decisions</th></tr>' +
+    Object.entries(i.variants).map(([n,r]) => `<tr class="${n===live?'live':''}"><td>${n}${n===live?' (serving)':''}</td><td>${r.size_mb} MB</td><td>${r.latency_p50_ms} ms</td><td>${r.same_decisions_as_pytorch}</td></tr>`).join('') + '</table>';
+});
+</script>
+</body>
+</html>

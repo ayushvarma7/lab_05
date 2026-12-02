@@ -1,0 +1,6 @@
+# Light runtime: no PyTorch, no transformers
+onnxruntime==1.18.1
+tokenizers==0.19.1
+numpy<2
+Flask==3.0.3
+gunicorn==22.0.0

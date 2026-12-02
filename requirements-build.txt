@@ -1,0 +1,7 @@
+# Heavy toolchain: only in the builder stage, never in the final image
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.3.1
+transformers==4.44.2
+onnx==1.16.2
+onnxruntime==1.18.1
+numpy<2

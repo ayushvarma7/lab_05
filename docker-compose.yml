@@ -1,0 +1,15 @@
+services:
+  moderation:
+    build: .
+    image: toxicity-api:v1
+    container_name: toxicity_api
+    ports:
+      - "8000:8000"
+    environment:
+      VARIANT: ${VARIANT:-int8}     # int8 (default) or fp32
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
